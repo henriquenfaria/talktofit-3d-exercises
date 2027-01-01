@@ -29,6 +29,13 @@ private let library = ExerciseLibrary(folder: URL(filePath: #filePath)
     }
   }
 
+  @Test func plainColourReplacesTheGlow() {
+    for theme in ExerciseTheme.allCases {
+      #expect(Studio(theme: theme).base != .red)
+      #expect(Studio(theme: theme, plain: .red).base == .red)
+    }
+  }
+
   @Test func refusesDamagedClips() {
     #expect(throws: (any Error).self) { try ExerciseAsset(clip: Data("TTF1 but not really a clip".utf8)) }
     #expect(throws: (any Error).self) { try ExerciseAsset(clip: Data()) }

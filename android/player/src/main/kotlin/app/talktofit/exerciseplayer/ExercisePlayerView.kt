@@ -44,6 +44,15 @@ class ExercisePlayerView @JvmOverloads constructor(context: Context, attributes:
             change { theme = value }
         }
 
+    /** One opaque colour behind the exercise, in place of the glow of the [theme]. */
+    @get:ColorInt
+    @setparam:ColorInt
+    var backdrop: Int? = null
+        set(value) {
+            field = value
+            change { backdrop = value }
+        }
+
     /** Colour of the working muscles. */
     @get:ColorInt
     @setparam:ColorInt

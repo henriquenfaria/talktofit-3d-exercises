@@ -12,10 +12,13 @@ public struct ExercisePlayer: UIViewRepresentable {
   private let wrong: Bool
   private let theme: ExerciseTheme
   private let accent: Color
+  private let backdrop: Color?
 
   /// `mistake` moves the camera to that part of the body. With `wrong` false it stays there and shows the good form.
+  /// `backdrop` is one opaque colour behind the exercise, in place of the glow of the `theme`.
   public init(_ exercise: Exercise, sex: ExerciseSex = .male, library: ExerciseLibrary, playing: Bool = true,
-              mistake: Exercise.Mistake? = nil, wrong: Bool = true, theme: ExerciseTheme = .softBlue, accent: Color = .red) {
+              mistake: Exercise.Mistake? = nil, wrong: Bool = true, theme: ExerciseTheme = .softBlue, accent: Color = .red,
+              backdrop: Color? = nil) {
     self.exercise = exercise
     self.sex = sex
     self.library = library
@@ -24,6 +27,7 @@ public struct ExercisePlayer: UIViewRepresentable {
     self.wrong = wrong
     self.theme = theme
     self.accent = accent
+    self.backdrop = backdrop
   }
 
   public final class Coordinator {
@@ -37,6 +41,7 @@ public struct ExercisePlayer: UIViewRepresentable {
   public func updateUIView(_ view: ExercisePlayerView, context: Context) {
     let model = "\(exercise.id)-\(sex.rawValue)"
     view.theme = theme
+    view.backdrop = backdrop.map { UIColor($0) }
     view.playing = playing
     view.wrong = wrong
     view.mistake = mistake

@@ -14,9 +14,12 @@ struct Studio {
   }
 
   let theme: Theme
+  /// One colour in place of the glow.
+  let plain: UIColor?
   private let tones: Palette
-  init(theme: Theme) {
+  init(theme: Theme, plain: UIColor? = nil) {
     self.theme = theme
+    self.plain = plain
     switch theme {
     case .softBlue, .dark:
       let night = theme == .dark
@@ -35,7 +38,7 @@ struct Studio {
     UIColor(red: CGFloat(rgb >> 16)/255, green: CGFloat(rgb >> 8 & 255)/255,
             blue: CGFloat(rgb & 255)/255, alpha: 1)
   }
-  var base: UIColor { color(tones.edge) }
+  var base: UIColor { plain ?? color(tones.edge) }
   var rim: UIColor { color(tones.rim) }
 
   func skin(_ texture: MaterialParameters.Texture?) -> PhysicallyBasedMaterial {
@@ -58,7 +61,14 @@ struct Studio {
 
   /// One camera-relative quad, sized to the six degree vertical field of view.
   /// No overlapping lights, blur passes or per-frame texture uploads.
+  /// A plain colour needs it too: water does not mix with the background of the view.
   func backdrop() throws -> ModelEntity {
+    if let plain {
+      let material = UnlitMaterial(color: plain, applyPostProcessToneMap: false)
+      let panel = ModelEntity(mesh: .generatePlane(width: 1, height: 1), materials: [material])
+      panel.position.z = -90
+      return panel
+    }
     let format = UIGraphicsImageRendererFormat()
     format.scale = 1
     format.opaque = true

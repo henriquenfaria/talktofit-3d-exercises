@@ -59,6 +59,7 @@ internal class Stage(private val events: Events) : GLSurfaceView.Renderer {
 
     val playback = Playback()
     var theme = ExerciseTheme.SOFT_BLUE
+    var backdrop: Int? = null
     var accent = 0xff5a4e
     var muscle = 0
         set(value) {
@@ -152,9 +153,9 @@ internal class Stage(private val events: Events) : GLSurfaceView.Renderer {
         glDisable(GL_BLEND)
         glDisable(GL_DEPTH_TEST)
         glUseProgram(kit.backdrop.id)
-        kit.backdrop.color("uHalo", theme.halo, linear = false)
-        kit.backdrop.color("uMiddle", theme.middle, linear = false)
-        kit.backdrop.color("uEdge", theme.edge, linear = false)
+        kit.backdrop.color("uHalo", backdrop ?: theme.halo, linear = false)
+        kit.backdrop.color("uMiddle", backdrop ?: theme.middle, linear = false)
+        kit.backdrop.color("uEdge", backdrop ?: theme.edge, linear = false)
         glBindVertexArray(kit.body.empty)
         glDrawArrays(GL_TRIANGLES, 0, 3)
         if (loaded == null) return
