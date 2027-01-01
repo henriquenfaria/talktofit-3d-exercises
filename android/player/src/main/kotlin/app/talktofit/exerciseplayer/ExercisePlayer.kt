@@ -13,6 +13,7 @@ import androidx.compose.ui.viewinterop.AndroidView
  * [mistake] moves the camera to that part of the body. With [wrong] false it stays there and shows the good form.
  * [frame] goes to a frame whenever it changes, best while the player is not [playing].
  * [muscle] shows only one muscle: 1 is the first one, 0 shows all. Without it, a tap on the body chooses the muscle.
+ * [backdrop] is one opaque colour behind the exercise, in place of the glow of the [theme].
  */
 @Composable
 fun ExercisePlayer(
@@ -28,6 +29,7 @@ fun ExercisePlayer(
     muscle: Int? = null,
     theme: ExerciseTheme = ExerciseTheme.SOFT_BLUE,
     accent: Color = Color(0xffff5a4e),
+    backdrop: Color? = null,
     onMuscle: (Int) -> Unit = {},
     onFrame: (Int) -> Unit = {},
     onError: (Exception) -> Unit = {},
@@ -43,6 +45,7 @@ fun ExercisePlayer(
             view.onError = onError
             view.theme = theme
             view.accent = accent.toArgb()
+            view.backdrop = backdrop?.toArgb()
             view.playing = playing
             view.speed = speed
             if (shown.mistake != mistake || shown.wrong != wrong) {

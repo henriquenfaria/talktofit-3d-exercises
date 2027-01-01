@@ -109,12 +109,23 @@ public final class ExercisePlayerView: UIView, UIGestureRecognizerDelegate {
   public var theme: ExerciseTheme = .softBlue {
     didSet {
       guard theme != oldValue, let clip else { return }
-      let studio = Studio(theme: theme)
+      let studio = studio
       clip.body.restyle(studio)
       setLighting(studio)
       placeCamera()
     }
   }
+  /// One opaque colour behind the exercise, in place of the glow of the theme.
+  public var backdrop: UIColor? { didSet { showBackdrop() } }
+  private var plain: UIColor?
+  private func showBackdrop() {
+    let colour = backdrop?.resolvedColor(with: traitCollection).withAlphaComponent(1)
+    guard colour != plain else { return }
+    plain = colour
+    setLighting(studio)
+    placeCamera()
+  }
+  private var studio: Studio { Studio(theme: theme, plain: plain) }
   private var studioBackdrop: ModelEntity?
   private var lights = [DirectionalLight]()
   private var contents = Entity()
@@ -177,6 +188,9 @@ public final class ExercisePlayerView: UIView, UIGestureRecognizerDelegate {
       root.addChild(light)
     }
     view.scene.addAnchor(root)
+    registerForTraitChanges(UITraitCollection.systemTraitsAffectingColorAppearance) { (view: ExercisePlayerView, _) in
+      view.showBackdrop()
+    }
     let pan = UIPanGestureRecognizer(target: self, action: #selector(orbit))
     pan.delegate = self
     pan.maximumNumberOfTouches = 1
@@ -277,7 +291,7 @@ public final class ExercisePlayerView: UIView, UIGestureRecognizerDelegate {
         self.overview = self.angle
         self.initial = self.angle
         self.limits = athlete.header.bounds
-        let studio = Studio(theme: self.theme)
+        let studio = self.studio
         let clip = try ExerciseClip(athlete, rig: assets.rig, shading: texture, studio: studio)
         self.contents.removeFromParent()
         self.contents = Entity()
@@ -431,15 +445,16 @@ public final class ExercisePlayerView: UIView, UIGestureRecognizerDelegate {
   }
 
   private func placeCamera() {
-    guard let angle, bounds.width > 0, bounds.height > 0 else { return }
-    var center = angle.center
-    let yaw = angle.yaw, pitch = angle.pitch
-    let direction = SIMD3<Float>(sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch))
+    guard bounds.width > 0, bounds.height > 0 else { return }
     let ratio = Float(bounds.height / bounds.width)
     if let panel = studioBackdrop {
       let h = 2 * abs(panel.position.z) * tan(Float.pi/60) * 1.01
       panel.scale = [h / ratio, h, 1]
     }
+    guard let angle else { return }
+    var center = angle.center
+    let yaw = angle.yaw, pitch = angle.pitch
+    let direction = SIMD3<Float>(sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch))
     var height = max(angle.height, angle.width * ratio)
     // The authored framing applies at the starting angle. On orbit,
     // project the complete station and swept volume into the new axes.

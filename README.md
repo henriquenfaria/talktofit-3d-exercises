@@ -54,6 +54,8 @@ The numbers in `load` are the `share` of each muscle in [`catalog.json`](data/ca
 
 The arrows are worked out from the two forms, so every exercise has them. `new ExercisePlayer(canvas, { data, arrows: false })` leaves them out, and `player.arrows = true` or `false` changes it at any time. `player.setArrowStyle({ color: '#ff8a00', edge: '#000', opacity: 0.9 })` gives them another look; `arrowStyle` in the options does the same from the start.
 
+`background: '#ffffff'` in the options puts one colour behind the exercise.
+
 ## Use it in an iPhone app
 
 Add `https://github.com/cihataykas/talktofit-3d-exercises` as a Swift package, from version 2.0.0. It needs iOS 18. Then add the `data` folder to your app as a folder, so that its structure is kept.
@@ -67,7 +69,7 @@ let exercises = try library.exercises()
 ExercisePlayer(exercises[0], sex: .female, library: library, theme: .dark)
 ```
 
-Pass `mistake: exercise.mistakes[0]` to show a mistake, and `wrong: false` for the good form at the same place. `ExercisePlayerView` is the same player for UIKit. [`swift/Example`](swift/Example) is a small app with all exercises: open `Example.xcodeproj` and press Run.
+Pass `mistake: exercise.mistakes[0]` to show a mistake, and `wrong: false` for the good form at the same place. `backdrop: .white` puts one opaque colour behind the exercise, in place of the glow of the theme. `ExercisePlayerView` is the same player for UIKit. [`swift/Example`](swift/Example) is a small app with all exercises: open `Example.xcodeproj` and press Run.
 
 You do not have to ship everything. A clip needs its own file, its rig, its skin and its equipment. [docs/FORMAT.md](docs/FORMAT.md) explains the files.
 
@@ -87,7 +89,7 @@ val exercises = library.exercises() // reads a file, so not on the main thread
 ExercisePlayer(exercises[0], library, Modifier.fillMaxSize(), sex = ExerciseSex.FEMALE, theme = ExerciseTheme.DARK)
 ```
 
-`ExercisePlayerView` is the same player without Compose. [`android/example`](android/example) is a small app with all exercises: open the `android` folder in Android Studio and press Run.
+`backdrop = Color.White` puts one opaque colour behind the exercise, in place of the glow of the theme. `ExercisePlayerView` is the same player without Compose. [`android/example`](android/example) is a small app with all exercises: open the `android` folder in Android Studio and press Run.
 
 The graphics card moves the body, so the processor has little to do. The speed has only been measured in the emulator so far, not on a real phone.
 
