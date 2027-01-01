@@ -79,9 +79,9 @@ internal class Stage(private val events: Events) : GLSurfaceView.Renderer {
     private val ratio get() = height.toFloat() / width
     private val camera = FloatArray(16)
 
-    fun show(scene: Scene) {
+    fun show(scene: Scene, side: ExerciseSide?) {
         this.scene = scene
-        playback.show(scene.skin)
+        playback.show(scene.skin, side)
         posed = false
         painted = false
     }

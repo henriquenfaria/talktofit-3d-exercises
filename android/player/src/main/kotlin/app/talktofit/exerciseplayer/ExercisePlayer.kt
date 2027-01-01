@@ -11,7 +11,8 @@ import androidx.compose.ui.viewinterop.AndroidView
  * The player for Jetpack Compose.
  *
  * [mistake] moves the camera to that part of the body. With [wrong] false it stays there and shows the good form.
- * [frame] goes to a frame whenever it changes, best while the player is not [playing].
+ * [frame] is where an exercise starts. It also goes there whenever it changes, best while the player is not [playing].
+ * [side] is where an exercise is seen from at first.
  * [muscle] shows only one muscle: 1 is the first one, 0 shows all. Without it, a tap on the body chooses the muscle.
  */
 @Composable
@@ -28,6 +29,7 @@ fun ExercisePlayer(
     muscle: Int? = null,
     theme: ExerciseTheme = ExerciseTheme.SOFT_BLUE,
     accent: Color = Color(0xffff5a4e),
+    side: ExerciseSide? = null,
     onMuscle: (Int) -> Unit = {},
     onFrame: (Int) -> Unit = {},
     onError: (Exception) -> Unit = {},
@@ -53,13 +55,12 @@ fun ExercisePlayer(
             if (shown.exercise != exercise.id || shown.sex != sex) {
                 shown.exercise = exercise.id
                 shown.sex = sex
-                view.load(exercise, sex, library)
-            }
-            if (muscle != null) view.muscle = muscle
-            if (shown.frame != frame) {
-                shown.frame = frame
+                view.load(exercise, sex, library, frame ?: 0, side)
+            } else if (shown.frame != frame) {
                 frame?.let(view::seek)
             }
+            shown.frame = frame
+            if (muscle != null) view.muscle = muscle
         },
     )
 }

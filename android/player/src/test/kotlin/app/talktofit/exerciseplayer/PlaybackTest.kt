@@ -1,5 +1,6 @@
 package app.talktofit.exerciseplayer
 
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -96,6 +97,69 @@ class PlaybackTest {
         wait()
         assertEquals(frame, playback.frame)
         assertTrue(!playback.active)
+    }
+
+    @Test
+    fun startsAtAFrameAndASide() {
+        val skin = skin("barbell-bench-press", ExerciseSex.MALE)
+        val playback = Playback()
+        fun load(frame: Int, side: ExerciseSide?) {
+            playback.expect(frame)
+            playback.show(skin, side)
+        }
+        load(30, ExerciseSide(yaw = 90f))
+        fun direction() = playback.camera.run {
+            place(1f)
+            direction.copyOf()
+        }
+        assertEquals(30, playback.frame)
+        assertArrayEquals(floatArrayOf(1f, 0f, 0f), direction(), 0.001f)
+        load(9999, ExerciseSide(yaw = 0f, pitch = 90f))
+        assertEquals(skin.frames - 1, playback.frame)
+        assertEquals(1f, direction()[1], 0.001f)
+        load(0, null)
+        assertEquals(0, playback.frame)
+        assertTrue(direction()[1] < 0.9f)
+    }
+
+    @Test
+    fun aSeekWhileLoadingIsForTheNextExercise() {
+        val skin = skin("barbell-bench-press", ExerciseSex.MALE)
+        val playback = Playback().apply { playing = false }
+        playback.expect(0)
+        playback.seek(40)
+        playback.show(skin)
+        assertEquals(40, playback.frame)
+
+        // A seek from before the load was for the exercise that is on the screen, and so is one after a failed load.
+        playback.seek(50)
+        playback.expect(0)
+        assertEquals(50, playback.frame)
+        playback.expect(null)
+        playback.seek(20)
+        assertEquals(20, playback.frame)
+        playback.show(skin)
+        assertEquals(0, playback.frame)
+    }
+
+    @Test
+    fun comesBackFromAMistakeToTheChosenSide() {
+        val exercise = library.exercises().first { it.id == "barbell-bench-press" }
+        val playback = Playback().apply {
+            playing = false
+            show(skin(exercise.id, ExerciseSex.MALE), ExerciseSide(yaw = 90f))
+        }
+        fun eye(): List<Float> {
+            playback.camera.place(1f)
+            return playback.camera.eye.toList()
+        }
+        val first = eye()
+        playback.compare(exercise.mistakes.first { it.id == "flare" }, wrong = true)
+        repeat(60) { playback.tick(1 / 60f) }
+        assertTrue(first != eye())
+        playback.compare(null, wrong = true)
+        repeat(60) { playback.tick(1 / 60f) }
+        eye().forEachIndexed { i, value -> assertEquals(first[i], value, 0.01f) }
     }
 
     @Test

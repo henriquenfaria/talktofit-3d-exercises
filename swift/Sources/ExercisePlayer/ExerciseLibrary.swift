@@ -2,6 +2,22 @@ import Foundation
 
 public enum ExerciseSex: String, CaseIterable, Sendable { case male, female }
 
+/// Where to see an exercise from, in place of the view that comes with it.
+public struct ExerciseSide: Hashable, Sendable {
+  /// Degrees around the exercise: 0 is in front of the body, 90 at its left side.
+  public let yaw: Float
+  /// Degrees up.
+  public let pitch: Float
+  /// 1 is the normal size, more is closer. From 0.4 to 4.
+  public let zoom: Float
+
+  public init(yaw: Float, pitch: Float = 0, zoom: Float = 1) {
+    self.yaw = yaw
+    self.pitch = pitch
+    self.zoom = zoom
+  }
+}
+
 /// One entry of `catalog.json`.
 public struct Exercise: Decodable, Identifiable, Hashable, Sendable {
   public struct Muscle: Decodable, Hashable, Sendable {
