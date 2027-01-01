@@ -99,6 +99,80 @@ class PlaybackTest {
     }
 
     @Test
+    fun goesBackToTheFirstView() {
+        val exercise = library.exercises().first { it.id == "barbell-bench-press" }
+        val playback = Playback().apply { show(skin(exercise.id, ExerciseSex.MALE)) }
+        val camera = playback.camera
+        fun eye(): List<Float> {
+            camera.place(1f)
+            return camera.eye.toList()
+        }
+        fun wait() = repeat(60) { playback.tick(1 / 60f) }
+        fun turn() {
+            camera.takeControl()
+            camera.drag(yaw = 1f, pitch = 0.2f)
+            camera.zoom(2f)
+        }
+        val first = eye()
+        wait()
+        assertTrue(!camera.turned)
+        turn()
+        assertTrue(camera.turned)
+        playback.resetView()
+        assertTrue(!camera.turned)
+        wait()
+        assertEquals(first, eye())
+
+        // A mistake has a first view of its own. Without it, the view from before comes back.
+        turn()
+        val turned = eye()
+        playback.compare(exercise.mistakes.first { it.id == "flare" }, wrong = true)
+        assertTrue(!camera.turned)
+        wait()
+        val close = eye()
+        turn()
+        assertTrue(camera.turned)
+        playback.resetView()
+        wait()
+        assertEquals(close, eye())
+        playback.compare(null, wrong = true)
+        assertTrue(camera.turned)
+        wait()
+        assertEquals(turned, eye())
+
+        // A mistake that is chosen on the way back does not keep the view from halfway.
+        playback.resetView()
+        repeat(10) { playback.tick(1 / 60f) }
+        playback.compare(exercise.mistakes.first { it.id == "flare" }, wrong = true)
+        wait()
+        playback.compare(null, wrong = true)
+        assertTrue(!camera.turned)
+        wait()
+        assertEquals(first, eye())
+
+        // A drag on the way back stops it.
+        turn()
+        playback.resetView()
+        repeat(10) { playback.tick(1 / 60f) }
+        camera.drag(yaw = 0.1f, pitch = 0f)
+        assertTrue(camera.turned)
+        assertTrue(!camera.moving)
+
+        // Another exercise starts at its first view, also when the finger is still down. Then the drag goes on.
+        playback.show(skin("front-squat", ExerciseSex.MALE))
+        assertTrue(!camera.turned)
+        val next = eye()
+        assertTrue(first != next)
+        camera.drag(yaw = 0.1f, pitch = 0f)
+        assertTrue(camera.turned)
+
+        playback.still = true
+        playback.resetView()
+        assertTrue(!camera.turned)
+        assertEquals(next, eye())
+    }
+
+    @Test
     fun refusesDamagedClips() {
         assertThrows(IOException::class.java) { Asset.clip("TTF1 but not really a clip".toByteArray()) }
         assertThrows(IOException::class.java) { Asset.clip(ByteArray(0)) }

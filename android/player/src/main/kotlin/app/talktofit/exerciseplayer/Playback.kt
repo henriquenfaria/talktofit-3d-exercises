@@ -59,6 +59,8 @@ internal class Playback {
         if (moved) camera.look(guide(), mistake != null, jump = still)
     }
 
+    fun resetView() = camera.reset(jump = still)
+
     fun guide() = mistake?.let { skin?.header?.guides?.get(it.id) }
 
     /** Moves on by [dt] seconds. True if the body has to be posed again. */

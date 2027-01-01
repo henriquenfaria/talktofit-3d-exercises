@@ -13,6 +13,8 @@ import androidx.compose.ui.viewinterop.AndroidView
  * [mistake] moves the camera to that part of the body. With [wrong] false it stays there and shows the good form.
  * [frame] goes to a frame whenever it changes, best while the player is not [playing].
  * [muscle] shows only one muscle: 1 is the first one, 0 shows all. Without it, a tap on the body chooses the muscle.
+ * [onTurned] says true when somebody turns, zooms or stops the exercise away from its first view. Set [turned] from
+ * true to false to go back to it.
  */
 @Composable
 fun ExercisePlayer(
@@ -28,18 +30,31 @@ fun ExercisePlayer(
     muscle: Int? = null,
     theme: ExerciseTheme = ExerciseTheme.SOFT_BLUE,
     accent: Color = Color(0xffff5a4e),
+    turned: Boolean = false,
     onMuscle: (Int) -> Unit = {},
     onFrame: (Int) -> Unit = {},
+    onTurned: (Boolean) -> Unit = {},
     onError: (Exception) -> Unit = {},
 ) {
     AndroidView(
-        factory = { ExercisePlayerView(it).apply { tag = Shown() } },
+        factory = { context ->
+            ExercisePlayerView(context).apply {
+                tag = Shown()
+                // A new player starts at its first view, whatever the app remembers.
+                if (turned) post { this.onTurned?.invoke(false) }
+            }
+        },
         // Before Android 12 the view erases all that is drawn behind it, not only its own place.
         modifier = modifier.clipToBounds(),
         update = { view ->
             val shown = view.tag as Shown
             view.onMuscle = onMuscle
             view.onFrame = onFrame
+            view.onTurned = { away ->
+                // The player is on its way back already, so this false does not ask for it again.
+                if (!away) shown.turned = false
+                onTurned(away)
+            }
             view.onError = onError
             view.theme = theme
             view.accent = accent.toArgb()
@@ -60,6 +75,10 @@ fun ExercisePlayer(
                 shown.frame = frame
                 frame?.let(view::seek)
             }
+            if (shown.turned != turned) {
+                shown.turned = turned
+                if (!turned) view.resetView()
+            }
         },
     )
 }
@@ -71,4 +90,5 @@ private class Shown {
     var mistake: Exercise.Mistake? = null
     var wrong = true
     var frame: Int? = null
+    var turned = false
 }

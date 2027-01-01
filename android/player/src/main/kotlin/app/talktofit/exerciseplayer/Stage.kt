@@ -20,6 +20,7 @@ internal class Scene(files: ClipFiles, val picture: Picture, val opacity: List<F
 internal class Stage(private val events: Events) : GLSurfaceView.Renderer {
     interface Events {
         fun onDrawn(scene: Scene?, frame: Int)
+        fun onTurned(turned: Boolean)
         fun onFailed(error: Exception)
         fun drawAgain()
     }
@@ -73,6 +74,7 @@ internal class Stage(private val events: Events) : GLSurfaceView.Renderer {
 
     /** The paint marks a mistake, not the muscles. */
     private var marked = false
+    private var turned = false
     private var last = 0L
     private var width = 1
     private var height = 1
@@ -95,6 +97,18 @@ internal class Stage(private val events: Events) : GLSurfaceView.Renderer {
         playback.compare(mistake, wrong)
         posed = false
         painted = false
+    }
+
+    fun resetView() {
+        playback.resetView()
+        // A finger can turn it again before the next picture.
+        tellTurned()
+    }
+
+    private fun tellTurned() {
+        if (turned == playback.camera.turned) return
+        turned = !turned
+        events.onTurned(turned)
     }
 
     /** The muscle at a point of the screen in pixels: 1 is the first one, 0 is none. */
@@ -136,6 +150,7 @@ internal class Stage(private val events: Events) : GLSurfaceView.Renderer {
             }
             draw(kit)
             events.onDrawn(loaded?.scene, playback.frame)
+            tellTurned()
             last = if (playback.active) now else 0
             if (playback.active) events.drawAgain()
         }
