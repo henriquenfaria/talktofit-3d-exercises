@@ -48,9 +48,10 @@ player.select(1)                                      // only the first muscle
 player.compare({ id: 'flare', region: 'elbows' })        // show a mistake, with arrows to the right place
 player.compare({ id: 'flare', region: 'elbows' }, false) // the same view with good form
 player.compare(null)                                   // back to the whole body
+player.resetView()                                     // back to the first view
 ```
 
-The numbers in `load` are the `share` of each muscle in [`catalog.json`](data/catalog.json).
+The numbers in `load` are the `share` of each muscle in [`catalog.json`](data/catalog.json). The option `onTurned` is called with `true` when somebody turned or zoomed, and with `false` when the camera goes back to the first view, so that you can show a button for `resetView()` only then.
 
 The arrows are worked out from the two forms, so every exercise has them. `new ExercisePlayer(canvas, { data, arrows: false })` leaves them out, and `player.arrows = true` or `false` changes it at any time. `player.setArrowStyle({ color: '#ff8a00', edge: '#000', opacity: 0.9 })` gives them another look; `arrowStyle` in the options does the same from the start.
 
@@ -67,7 +68,7 @@ let exercises = try library.exercises()
 ExercisePlayer(exercises[0], sex: .female, library: library, theme: .dark)
 ```
 
-Pass `mistake: exercise.mistakes[0]` to show a mistake, and `wrong: false` for the good form at the same place. `ExercisePlayerView` is the same player for UIKit. [`swift/Example`](swift/Example) is a small app with all exercises: open `Example.xcodeproj` and press Run.
+Pass `mistake: exercise.mistakes[0]` to show a mistake, and `wrong: false` for the good form at the same place. `turned: $turned` becomes true when somebody turns or zooms, and setting it to false goes back to the first view. `ExercisePlayerView` is the same player for UIKit. [`swift/Example`](swift/Example) is a small app with all exercises: open `Example.xcodeproj` and press Run.
 
 You do not have to ship everything. A clip needs its own file, its rig, its skin and its equipment. [docs/FORMAT.md](docs/FORMAT.md) explains the files.
 
@@ -87,7 +88,7 @@ val exercises = library.exercises() // reads a file, so not on the main thread
 ExercisePlayer(exercises[0], library, Modifier.fillMaxSize(), sex = ExerciseSex.FEMALE, theme = ExerciseTheme.DARK)
 ```
 
-`ExercisePlayerView` is the same player without Compose. [`android/example`](android/example) is a small app with all exercises: open the `android` folder in Android Studio and press Run.
+`onTurned = { turned = it }` says true when somebody turns or zooms, and `turned = turned` goes back to the first view when you set it to false. `ExercisePlayerView` is the same player without Compose. [`android/example`](android/example) is a small app with all exercises: open the `android` folder in Android Studio and press Run.
 
 The graphics card moves the body, so the processor has little to do. The speed has only been measured in the emulator so far, not on a real phone.
 

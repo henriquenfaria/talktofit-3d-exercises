@@ -34,6 +34,8 @@ export interface PlayerOptions {
   onFrame?: (frame: number) => void
   /** A click on the body: 1 is the first muscle, 0 is none. */
   onMuscle?: (muscle: number) => void
+  /** True when somebody turned, zoomed or stopped the exercise away from its first view, false when the camera goes back to it. */
+  onTurned?: (turned: boolean) => void
 }
 
 const FOV = 6
@@ -86,6 +88,9 @@ export class ExercisePlayer {
   private change: { from: Weights; to: string; time: number } | null = null
   private move: { from: View; to: View; time: number } | null = null
   private home: View | null = null
+  private held = false
+  private touched = false
+  private turned = false
   private opacity: number[] = []
   private muscle = 0
   private mistake: Mistake | null = null
@@ -117,7 +122,10 @@ export class ExercisePlayer {
     this.controls.addEventListener('start', () => {
       this.move = null
       this.controls.autoRotate = false
+      this.held = this.touched = true
+      this.wake()
     })
+    this.controls.addEventListener('end', () => (this.held = false))
     this.controls.addEventListener('change', () => this.wake())
     this.size = new ResizeObserver(() => this.resize())
     this.size.observe(canvas)
@@ -219,8 +227,10 @@ export class ExercisePlayer {
     this.wrong = false
     this.muscle = 0
     this.opacity = opacity.map((o) => 0.8 * o)
+    // A drag may go on from the exercise before.
+    this.touched = this.held
     this.home = this.view(clip.header.camera)
-    this.controls.autoRotate = !still()
+    this.controls.autoRotate = !still() && !this.held
     this.look(this.home)
     this.draw()
     this.repaint()
@@ -269,12 +279,18 @@ export class ExercisePlayer {
       this.change = null
     }
     if (place) {
-      const guide = mistake && this.loaded.skin.clip.header.guides?.[mistake.id]
-      const view = guide ? this.view(guide) : this.home
+      const view = this.first()
       if (view) this.go(view)
       void this.point(mistake)
     }
     this.repaint()
+    this.wake()
+  }
+
+  /** Moves the camera back to the first view of the exercise, or of the mistake. */
+  resetView() {
+    const view = this.first()
+    if (view) this.go(view)
     this.wake()
   }
 
@@ -474,6 +490,7 @@ export class ExercisePlayer {
       if (stale) this.draw()
       if (this.running && !this.mistake && !this.move) this.controls.update(dt)
     }
+    this.tell()
     // Also when only the camera moved: it decides which arrows fall on top of each other.
     if (this.pointers.length) this.aim()
     this.renderer.render(this.scene, this.camera)
@@ -488,6 +505,22 @@ export class ExercisePlayer {
       from: new THREE.Vector3(...from).normalize(),
       distance: tall / (2 * Math.tan(THREE.MathUtils.degToRad(FOV / 2))),
     }
+  }
+
+  /** The view that comes with the exercise, or with its mistake. */
+  private first() {
+    const guide = this.mistake && this.loaded?.skin.clip.header.guides?.[this.mistake.id]
+    return guide ? this.view(guide) : this.home
+  }
+
+  private tell() {
+    const first = this.first()
+    if (!first) return
+    const away = first.target.clone().addScaledVector(first.from, first.distance).distanceTo(this.camera.position)
+    const turned = this.touched && !this.move && away > 0.001 * first.distance
+    if (turned === this.turned) return
+    this.turned = turned
+    this.options.onTurned?.(turned)
   }
 
   private look({ target, from, distance }: View) {
@@ -512,9 +545,8 @@ export class ExercisePlayer {
     const header = this.loaded?.skin.clip.header
     if (header) {
       this.home = this.view(header.camera)
-      const guide = this.mistake && header.guides?.[this.mistake.id]
       this.move = null
-      this.look(guide ? this.view(guide) : this.home)
+      this.look(this.first()!)
     }
     this.wake()
   }

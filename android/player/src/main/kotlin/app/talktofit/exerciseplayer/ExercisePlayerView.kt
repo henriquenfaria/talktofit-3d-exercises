@@ -28,6 +28,9 @@ class ExercisePlayerView @JvmOverloads constructor(context: Context, attributes:
     var onMuscle: ((Int) -> Unit)? = null
     var onFrame: ((Int) -> Unit)? = null
 
+    /** True when somebody turned, zoomed or stopped the exercise away from its first view, false when the camera goes back to it. */
+    var onTurned: ((Boolean) -> Unit)? = null
+
     var playing = true
         set(value) {
             field = value
@@ -78,6 +81,10 @@ class ExercisePlayerView @JvmOverloads constructor(context: Context, attributes:
                 this@ExercisePlayerView.frame = frame
                 onFrame?.invoke(frame)
             }
+        }
+
+        override fun onTurned(turned: Boolean) {
+            post { this@ExercisePlayerView.onTurned?.invoke(turned) }
         }
 
         override fun onFailed(error: Exception) {
@@ -154,6 +161,9 @@ class ExercisePlayerView @JvmOverloads constructor(context: Context, attributes:
     }
 
     fun seek(frame: Int) = change { seek(frame) }
+
+    /** Moves the camera back to the first view of the exercise, or of the mistake. */
+    fun resetView() = change { resetView() }
 
     /**
      * Moves the camera to a mistake and marks its place. With [wrong] false it stays there and shows the good form.

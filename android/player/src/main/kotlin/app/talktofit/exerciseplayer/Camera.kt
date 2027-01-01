@@ -36,12 +36,18 @@ internal class Camera {
     private var view: View? = null
     private var first: View? = null
     private var overview: View? = null
+
+    /** The first view of the exercise, or of its mistake. */
+    private var home: View? = null
     private var bounds: List<FloatArray>? = null
     private var move: Move? = null
     private var close = false
     private var turning = 0f
     private var manual = false
     val moving get() = move != null
+
+    /** Somebody took control away from the first view, and the camera is not on its way back. */
+    val turned get() = manual && (move?.to ?: view) != home
 
     /** From the target to the camera, one unit long. */
     val direction = floatArrayOf(0f, 0f, 1f)
@@ -57,6 +63,7 @@ internal class Camera {
         view = View(framing)
         first = view
         overview = view
+        home = view
         this.bounds = bounds
         move = null
         close = false
@@ -67,10 +74,22 @@ internal class Camera {
     /** Looks at one part of the body, or at all of it again. */
     fun look(guide: Framing?, mistake: Boolean, jump: Boolean) {
         val now = view ?: return
-        if (!close) overview = now
+        if (!close) overview = move?.to ?: now
         close = mistake
-        val to = guide?.let(::View) ?: overview ?: return
-        move = if (jump) null else Move(now, to)
+        val place = guide?.let(::View)
+        val to = place ?: overview ?: return
+        home = place ?: first
+        go(now, to, jump)
+    }
+
+    fun reset(jump: Boolean) {
+        val now = view ?: return
+        val to = home ?: return
+        if ((move?.to ?: now) != to) go(now, to, jump)
+    }
+
+    private fun go(from: View, to: View, jump: Boolean) {
+        move = if (jump) null else Move(from, to)
         if (jump) view = to
     }
 
@@ -80,11 +99,13 @@ internal class Camera {
     }
 
     fun drag(yaw: Float, pitch: Float) {
+        takeControl()
         move = null
         view = view?.let { it.copy(yaw = it.yaw - yaw, pitch = (it.pitch + pitch).coerceIn(-1.56f, 1.56f)) }
     }
 
     fun zoom(by: Float) {
+        takeControl()
         move = null
         view = view?.let { it.copy(zoom = (it.zoom * by).coerceIn(0.4f, 4f)) }
     }
@@ -94,7 +115,7 @@ internal class Camera {
         if (move != null) {
             move.time += dt
             val t = min(1f, move.time / 0.44f)
-            view = move.from.toward(move.to, ease(t))
+            view = if (t == 1f) move.to else move.from.toward(move.to, ease(t))
             if (t == 1f) this.move = null
         }
         if (move != null || !turn || manual || close) {

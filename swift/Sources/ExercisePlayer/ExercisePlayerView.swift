@@ -41,7 +41,7 @@ struct ExerciseFormBlend {
 struct ExerciseAutoOrbit {
   private var last: CFTimeInterval?
   private var elapsed: CFTimeInterval = 0
-  private var manual = false
+  private(set) var manual = false
 
   mutating func takeControl() { manual = true }
 
@@ -68,6 +68,9 @@ public final class ExercisePlayerView: UIView, UIGestureRecognizerDelegate {
   public var onError: ((any Error) -> Void)?
   /// 1 is the first muscle of the exercise, 0 is none.
   public var onMuscle: ((Int) -> Void)?
+  /// True when somebody turned, zoomed or stopped the exercise away from its first view,
+  /// false when the camera goes back to it.
+  public var onTurned: ((Bool) -> Void)?
   public var playing = true { didSet { updateClock() } }
   /// The mistake to look at. The camera goes to its place, or back to the whole body with nil.
   public var mistake: Exercise.Mistake? { didSet { if oldValue != mistake { selectGuide(previous: oldValue); showForm() } } }
@@ -127,7 +130,7 @@ public final class ExercisePlayerView: UIView, UIGestureRecognizerDelegate {
   private var lastTime: CFTimeInterval?
   private var frameIndex = 0, muscle = 0
   private var loadID = 0
-  private struct Angle {
+  private struct Angle: Equatable {
     var center: SIMD3<Float>
     var yaw, pitch, height, width: Float
     var zoom: Float = 1
@@ -157,6 +160,15 @@ public final class ExercisePlayerView: UIView, UIGestureRecognizerDelegate {
   private var angle, overview: Angle?
   private var limits: [SIMD3<Float>]?
   private var initial: Angle?
+  /// The first view of the exercise, or of its mistake.
+  private var home: Angle?
+  private var turned = false {
+    didSet {
+      guard turned != oldValue else { return }
+      // SwiftUI must not hear of it in the middle of its own update.
+      DispatchQueue.main.async { [weak self, turned] in self?.onTurned?(turned) }
+    }
+  }
   private var transition: (start: Angle, end: Angle, time: CFTimeInterval)?
 
   public override init(frame: CGRect) {
@@ -190,6 +202,7 @@ public final class ExercisePlayerView: UIView, UIGestureRecognizerDelegate {
   // Keep the chosen angle for this exercise even after a pause/resume.
   public func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
     autoOrbit.takeControl()
+    updateTurned()
     return true
   }
 
@@ -276,6 +289,8 @@ public final class ExercisePlayerView: UIView, UIGestureRecognizerDelegate {
         self.angle = Angle(framing)
         self.overview = self.angle
         self.initial = self.angle
+        self.home = self.angle
+        self.transition = nil
         self.limits = athlete.header.bounds
         let studio = Studio(theme: self.theme)
         let clip = try ExerciseClip(athlete, rig: assets.rig, shading: texture, studio: studio)
@@ -356,7 +371,7 @@ public final class ExercisePlayerView: UIView, UIGestureRecognizerDelegate {
     guard let clip else { return }
     if let move = transition {
       let t = Float(min(1, max(0, (link.timestamp - move.time) / 0.44)))
-      angle = move.start.toward(move.end, by: t*t*(3-2*t))
+      angle = t == 1 ? move.end : move.start.toward(move.end, by: t*t*(3-2*t))
       if t == 1 { transition = nil }
       placeCamera()
     } else if playing && mistake == nil && !UIAccessibility.isReduceMotionEnabled {
@@ -415,19 +430,36 @@ public final class ExercisePlayerView: UIView, UIGestureRecognizerDelegate {
   // Frame once on selection. Changing form keeps the same comparison angle.
   private func selectGuide(previous: Exercise.Mistake?) {
     guard let clip, let start = angle else { return }
-    if previous == nil { overview = start }
+    if previous == nil { overview = transition?.end ?? start }
     let guide = mistake.flatMap { guides[$0.id] }
     clip.guide(mistake?.region ?? "", radius: guide?.radius ?? 0.08, muscle: muscle)
     updateSurface()
-    guard let target = guide.map(Angle.init) ?? overview else { return }
+    let close = guide.map(Angle.init)
+    guard let target = close ?? overview else { return }
+    home = close ?? initial
+    move(from: start, to: target)
+  }
+
+  /// Moves the camera back to the first view of the exercise, or of the mistake.
+  public func resetView() {
+    guard let angle, let home, (transition?.end ?? angle) != home else { return }
+    move(from: angle, to: home)
+  }
+
+  private func move(from start: Angle, to target: Angle) {
     if UIAccessibility.isReduceMotionEnabled {
       transition = nil
       angle = target
       placeCamera()
     } else {
       transition = (start, target, CACurrentMediaTime())
+      updateTurned()
     }
     updateClock()
+  }
+
+  private func updateTurned() {
+    turned = autoOrbit.manual && (transition?.end ?? angle) != home
   }
 
   private func placeCamera() {
@@ -457,12 +489,14 @@ public final class ExercisePlayerView: UIView, UIGestureRecognizerDelegate {
     let distance = height / (2 * tan(Float.pi / 60) * angle.zoom)
     camera.look(at: center, from: center + direction * distance, relativeTo: nil)
     if transition == nil { revealGuide() }
+    updateTurned()
   }
 
   @objc private func orbit(_ pan: UIPanGestureRecognizer) {
     guard var angle else { return }
     let d = pan.translation(in: self)
     pan.setTranslation(.zero, in: self)
+    autoOrbit.takeControl()
     transition = nil
     angle.yaw -= Float(d.x) * 0.013
     angle.pitch = min(1.56, max(-1.56, angle.pitch + Float(d.y) * 0.013))
@@ -473,6 +507,7 @@ public final class ExercisePlayerView: UIView, UIGestureRecognizerDelegate {
 
   @objc private func pinch(_ pinch: UIPinchGestureRecognizer) {
     guard var angle else { return }
+    autoOrbit.takeControl()
     transition = nil
     angle.zoom = min(4, max(0.40, angle.zoom * Float(pinch.scale)))
     pinch.scale = 1
