@@ -88,6 +88,10 @@ public final class ExercisePlayerView: UIView, UIGestureRecognizerDelegate {
   public var currentFrame: Int {
     get { frameIndex }
     set {
+      if startFrame != nil {
+        startFrame = newValue
+        return
+      }
       guard frameCount > 0 else { return }
       frameIndex = min(max(0, newValue), frameCount - 1)
       renderPose()
@@ -127,6 +131,8 @@ public final class ExercisePlayerView: UIView, UIGestureRecognizerDelegate {
   private var lastTime: CFTimeInterval?
   private var frameIndex = 0, muscle = 0
   private var loadID = 0
+  /// The first frame of the exercise that is loading. A new `currentFrame` is for that exercise too.
+  private var startFrame: Int?
   private struct Angle {
     var center: SIMD3<Float>
     var yaw, pitch, height, width: Float
@@ -138,6 +144,14 @@ public final class ExercisePlayerView: UIView, UIGestureRecognizerDelegate {
       pitch = atan2(camera.from.y, hypot(camera.from.x, camera.from.z))
       height = camera.height
       width = camera.width
+    }
+
+    func seen(from side: ExerciseSide) -> Angle {
+      var result = self
+      result.yaw = side.yaw * .pi / 180
+      result.pitch = min(1.56, max(-1.56, side.pitch * .pi / 180))
+      result.zoom = min(4, max(0.40, side.zoom))
+      return result
     }
 
     func toward(_ target: Angle, by t: Float) -> Angle {
@@ -253,11 +267,13 @@ public final class ExercisePlayerView: UIView, UIGestureRecognizerDelegate {
     }
   }
 
-  /// Loads an exercise and starts it. A second call replaces the first.
-  public func load(_ exercise: Exercise, _ sex: ExerciseSex, from library: ExerciseLibrary, accent: UIColor = .systemRed) {
+  /// Loads an exercise and starts it at a `frame`, seen from a `side`. A second call replaces the first.
+  public func load(_ exercise: Exercise, _ sex: ExerciseSex, from library: ExerciseLibrary, accent: UIColor = .systemRed,
+                   frame: Int = 0, side: ExerciseSide? = nil) {
     loadID += 1
     autoOrbit = ExerciseAutoOrbit()
     let id = loadID
+    startFrame = frame
     var (red, green, blue) = (CGFloat.zero, CGFloat.zero, CGFloat.zero)
     accent.resolvedColor(with: traitCollection).getRed(&red, green: &green, blue: &blue, alpha: nil)
     let rgb = [red, green, blue].reduce(0) { $0 << 8 | Int(255 * min(1, max(0, $1))) }
@@ -273,16 +289,18 @@ public final class ExercisePlayerView: UIView, UIGestureRecognizerDelegate {
         self.muscle = 0
         guard let framing = athlete.header.camera else { throw ExerciseAsset.Failure.invalidAsset }
         self.guides = athlete.header.guides ?? [:]
-        self.angle = Angle(framing)
+        let first = Angle(framing)
+        self.angle = side.map(first.seen) ?? first
         self.overview = self.angle
-        self.initial = self.angle
+        self.initial = first
+        self.transition = nil
         self.limits = athlete.header.bounds
         let studio = Studio(theme: self.theme)
         let clip = try ExerciseClip(athlete, rig: assets.rig, shading: texture, studio: studio)
         self.contents.removeFromParent()
         self.contents = Entity()
         self.root.addChild(self.contents)
-        self.frameIndex = 0
+        self.lastTime = nil
         self.props = []
         clip.installEquipment(on: self.contents)
         clip.setMusclePaint(rgb: self.musclePaint.rgb, opacity: self.musclePaint.opacity)
@@ -308,6 +326,8 @@ public final class ExercisePlayerView: UIView, UIGestureRecognizerDelegate {
           self.contents.addChild(shadow)
         }
         self.clip = clip
+        self.frameIndex = min(max(0, self.startFrame ?? 0), clip.depth.count - 1)
+        self.startFrame = nil
         self.renderPose()
         self.contents.addChild(clip.body.entity)
         if self.mistake != nil { self.selectGuide(previous: nil) }
@@ -320,7 +340,9 @@ public final class ExercisePlayerView: UIView, UIGestureRecognizerDelegate {
           self.onReady?()
         }
       } catch {
-        if self?.loadID == id { self?.onError?(error) }
+        guard let self, self.loadID == id else { return }
+        self.startFrame = nil
+        self.onError?(error)
       }
     }
   }

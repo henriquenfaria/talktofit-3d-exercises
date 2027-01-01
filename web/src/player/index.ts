@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { ARROW, Arrow, single, type ArrowStyle } from './arrow'
-import { Library, type Asset, type Framing, type Header, type RigHeader, type Sex } from './asset'
+import { Library, type Asset, type ClipHeader, type Framing, type Header, type RigHeader, type Sex } from './asset'
 import { measure } from './measure'
 import { paintMuscles, paintSpot } from './paint'
 import { Skin, type Weights } from './skin'
@@ -19,6 +19,16 @@ export interface Mistake {
   region: string
   /** Its name in the catalog. An arrow never points against it. */
   label?: string
+}
+
+/** Where to see an exercise from, in place of the view that comes with it. */
+export interface Side {
+  /** Degrees around the exercise: 0 is in front of the body, 90 at its left side. */
+  yaw: number
+  /** Degrees up. */
+  pitch?: number
+  /** 1 is the normal size, more is closer. From 0.4 to 4. */
+  zoom?: number
 }
 
 export interface PlayerOptions {
@@ -86,6 +96,7 @@ export class ExercisePlayer {
   private change: { from: Weights; to: string; time: number } | null = null
   private move: { from: View; to: View; time: number } | null = null
   private home: View | null = null
+  private side: Side | undefined
   private opacity: number[] = []
   private muscle = 0
   private mistake: Mistake | null = null
@@ -157,8 +168,8 @@ export class ExercisePlayer {
     return this.loaded?.skin.clip.header.fps ?? 30
   }
 
-  /** `opacity` is the strength of each muscle of the clip, from 0 to 1. */
-  async load(id: string, sex: Sex, opacity: number[] = []) {
+  /** `opacity` is the strength of each muscle of the clip, from 0 to 1. `side` is where it is seen from at first. */
+  async load(id: string, sex: Sex, opacity: number[] = [], side?: Side) {
     this.request?.abort()
     const request = (this.request = new AbortController())
     const clip = await this.library.clip(id, sex, request.signal)
@@ -219,7 +230,8 @@ export class ExercisePlayer {
     this.wrong = false
     this.muscle = 0
     this.opacity = opacity.map((o) => 0.8 * o)
-    this.home = this.view(clip.header.camera)
+    this.side = side
+    this.home = this.seen(clip.header)
     this.controls.autoRotate = !still()
     this.look(this.home)
     this.draw()
@@ -490,6 +502,28 @@ export class ExercisePlayer {
     }
   }
 
+  private seen({ camera, bounds }: ClipHeader): View {
+    const view = this.view(camera)
+    if (!this.side) return view
+    const { yaw, pitch = 0, zoom = 1 } = this.side
+    const around = THREE.MathUtils.degToRad(yaw)
+    const before = view.from.clone()
+    view.from.setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - THREE.MathUtils.clamp(pitch, -89, 89)), around)
+    if (bounds) {
+      // The view of the exercise was framed by hand. From another side, the whole exercise has to fit.
+      const turn = ease(Math.min(1, 1.5 * view.from.distanceTo(before)))
+      const box = new THREE.Box3(new THREE.Vector3(...bounds[0]), new THREE.Vector3(...bounds[1]))
+      const size = box.getSize(new THREE.Vector3())
+      const extent = ({ x, y, z }: THREE.Vector3) => Math.abs(x) * size.x + Math.abs(y) * size.y + Math.abs(z) * size.z
+      const right = new THREE.Vector3(Math.cos(around), 0, -Math.sin(around))
+      const tall = Math.max(extent(right) / this.camera.aspect, extent(view.from.clone().cross(right))) + 0.18
+      view.target.lerp(box.getCenter(new THREE.Vector3()), turn)
+      view.distance += Math.max(0, tall / (2 * Math.tan(THREE.MathUtils.degToRad(FOV / 2))) - view.distance) * turn
+    }
+    view.distance /= THREE.MathUtils.clamp(zoom, 0.4, 4)
+    return view
+  }
+
   private look({ target, from, distance }: View) {
     this.controls.target.copy(target)
     this.camera.position.copy(target).addScaledVector(from, distance)
@@ -511,7 +545,7 @@ export class ExercisePlayer {
     this.camera.updateProjectionMatrix()
     const header = this.loaded?.skin.clip.header
     if (header) {
-      this.home = this.view(header.camera)
+      this.home = this.seen(header)
       const guide = this.mistake && header.guides?.[this.mistake.id]
       this.move = null
       this.look(guide ? this.view(guide) : this.home)

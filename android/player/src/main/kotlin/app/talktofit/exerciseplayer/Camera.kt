@@ -24,6 +24,12 @@ internal class Camera {
             f.height, f.width,
         )
 
+        fun from(side: ExerciseSide) = copy(
+            yaw = side.yaw * PI.toFloat() / 180,
+            pitch = (side.pitch * PI.toFloat() / 180).coerceIn(-1.56f, 1.56f),
+            zoom = side.zoom.coerceIn(0.4f, 4f),
+        )
+
         fun toward(to: View, t: Float) = View(
             mix(x, to.x, t), mix(y, to.y, t), mix(z, to.z, t),
             yaw + atan2(sin(to.yaw - yaw), cos(to.yaw - yaw)) * t, mix(pitch, to.pitch, t),
@@ -53,9 +59,9 @@ internal class Camera {
     var distance = 1f
         private set
 
-    fun show(framing: Framing, bounds: List<FloatArray>?) {
-        view = View(framing)
-        first = view
+    fun show(framing: Framing, bounds: List<FloatArray>?, side: ExerciseSide? = null) {
+        first = View(framing)
+        view = if (side == null) first else first?.from(side)
         overview = view
         this.bounds = bounds
         move = null

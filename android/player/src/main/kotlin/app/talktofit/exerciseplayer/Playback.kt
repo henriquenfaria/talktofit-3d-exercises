@@ -21,6 +21,7 @@ internal class Playback {
     var wrong = false
         private set
     private var clock = 0f
+    private var start: Int? = null
     private var change: Change? = null
     private val form get() = mistake?.id?.takeIf { wrong } ?: "good"
 
@@ -29,17 +30,25 @@ internal class Playback {
     /** The next picture will be another one. */
     val active get() = skin != null && (playing || change != null || camera.moving)
 
-    fun show(skin: Skin) {
+    /** An exercise is loading and starts at this [frame]. A seek is for that exercise now. Null if it could not load. */
+    fun expect(frame: Int?) {
+        start = frame
+    }
+
+    fun show(skin: Skin, side: ExerciseSide? = null) {
+        val frame = start ?: 0
+        start = null
         this.skin = skin
-        clock = 0f
+        seek(frame)
         change = null
         weights = mapOf(form to 1f)
-        skin.header.camera?.let { camera.show(it, skin.header.bounds) }
+        skin.header.camera?.let { camera.show(it, skin.header.bounds, side) }
         if (mistake != null) camera.look(guide(), mistake = true, jump = true)
     }
 
     fun seek(frame: Int) {
-        clock = frame.coerceIn(0, (skin?.frames ?: 1) - 1).toFloat()
+        if (start != null) start = frame
+        else clock = frame.coerceIn(0, (skin?.frames ?: 1) - 1).toFloat()
     }
 
     /** With [wrong] false, the camera stays at the mistake and the body shows the good form. */

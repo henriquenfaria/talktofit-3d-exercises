@@ -4,6 +4,14 @@ import org.json.JSONArray
 
 enum class ExerciseSex { MALE, FEMALE }
 
+/**
+ * Where to see an exercise from, in place of the view that comes with it.
+ *
+ * [yaw] is in degrees around the exercise: 0 is in front of the body, 90 at its left side. [pitch] is in degrees up.
+ * [zoom] is 1 for the normal size, more is closer. From 0.4 to 4.
+ */
+data class ExerciseSide @JvmOverloads constructor(val yaw: Float, val pitch: Float = 0f, val zoom: Float = 1f)
+
 /** One entry of `catalog.json`. */
 data class Exercise(
     val id: String,

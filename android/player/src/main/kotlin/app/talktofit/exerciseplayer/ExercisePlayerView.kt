@@ -129,12 +129,14 @@ class ExercisePlayerView @JvmOverloads constructor(context: Context, attributes:
         change { playback.still = !ValueAnimator.areAnimatorsEnabled() }
     }
 
-    /** Loads an exercise and starts it. A second call replaces the first. */
-    fun load(exercise: Exercise, sex: ExerciseSex, library: ExerciseLibrary) {
+    /** Loads an exercise and starts it at a [frame], seen from a [side]. A second call replaces the first. */
+    @JvmOverloads
+    fun load(exercise: Exercise, sex: ExerciseSex, library: ExerciseLibrary, frame: Int = 0, side: ExerciseSide? = null) {
         val id = ++request
         val known = picture?.takeIf { it.first == sex }?.second
         muscle = 0
         contentDescription = exercise.name
+        change { playback.expect(frame) }
         LOADER.execute {
             try {
                 val scene = Scene(
@@ -145,10 +147,14 @@ class ExercisePlayerView @JvmOverloads constructor(context: Context, attributes:
                 post {
                     if (id != request) return@post
                     picture = sex to scene.picture
-                    change { show(scene) }
+                    change { show(scene, side) }
                 }
             } catch (error: Exception) {
-                post { if (id == request) onError?.invoke(error) }
+                post {
+                    if (id != request) return@post
+                    change { playback.expect(null) }
+                    onError?.invoke(error)
+                }
             }
         }
     }
